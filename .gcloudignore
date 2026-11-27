@@ -1,0 +1,9 @@
+# This file specifies files that are *not* uploaded to Google Cloud
+# using gcloud. It follows the same syntax as .gitignore.
+.gcloudignore
+.git
+.gitignore
+#!include:.gitignore
+
+README.md
+*_test.go

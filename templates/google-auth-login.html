@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in with Google</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f4f6f8; color: #202124; font-family: system-ui, sans-serif; }
+  main { box-sizing: border-box; width: min(420px, 94vw); padding: 32px; background: #fff; border-radius: 16px; text-align: center; box-shadow: 0 8px 30px #0001; }
+  h1 { font-size: 22px; }
+  #google-button { display: flex; justify-content: center; margin: 24px 0; }
+  #status { line-height: 1.6; }
+  #cancel { padding: 10px 24px; background: #fff; border: 1px solid #dadce0; border-radius: 6px; cursor: pointer; }
+  #cancel:disabled { opacity: .5; cursor: default; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sign in with Google</h1>
+  <p id="status" role="status" aria-live="polite">Loading the sign-in button...</p>
+  <div id="google-button"></div>
+  <button id="cancel" type="button">Cancel</button>
+</main>
+<script>
+  (function () {
+    var clientId = {{.ClientID}};
+    var state = {{.State}};
+    var nonce = {{.Nonce}};
+    var loginHint = {{.LoginHint}};
+    var port = {{.Port}};
+    var button = document.getElementById("google-button");
+    var cancel = document.getElementById("cancel");
+    var status = document.getElementById("status");
+    var done = false;
+
+    // Navigate only once. A GIS result that arrives after cancellation is ignored.
+    function returnToApp(fields) {
+      if (done) return;
+      done = true;
+      cancel.disabled = true;
+      button.replaceChildren();
+      var query = new URLSearchParams();
+      Object.keys(fields).forEach(function (key) {
+        if (fields[key]) query.set(key, fields[key]);
+      });
+      status.textContent = "Returning to the game...";
+      location.replace("http://127.0.0.1:" + port + "/callback?" + query.toString());
+    }
+
+    function sdkFailed() {
+      returnToApp({ state: state, error: "sdk_load_failed" });
+    }
+
+    cancel.addEventListener("click", function () {
+      returnToApp({ state: state, error: "cancel" });
+    });
+
+    var script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.onerror = sdkFailed;
+    script.onload = function () {
+      if (done) return;
+      try {
+        google.accounts.id.initialize({
+          client_id: clientId, nonce: nonce, login_hint: loginHint || undefined,
+          callback: function (response) {
+            returnToApp({ state: state, credential: response && response.credential });
+          },
+          ux_mode: "popup", auto_select: false
+        });
+        google.accounts.id.renderButton(button, { theme: "outline", size: "large", width: 300, locale: "en" });
+        status.textContent = "Click the button below to choose your Google account.";
+      } catch (e) {
+        sdkFailed();
+      }
+    };
+    document.head.appendChild(script);
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Sign in with Apple</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: system-ui, sans-serif; background: #f5f5f7; color: #1d1d1f; }
+  main { padding: 32px; background: #fff; border-radius: 16px; text-align: center; min-width: 280px; }
+  button { margin-top: 16px; padding: 12px 24px; border: 0; border-radius: 8px; background: #000; color: #fff; font-size: 16px; cursor: pointer; }
+  button + button { margin-left: 8px; }
+  button.secondary { background: #fff; color: #1d1d1f; border: 1px solid #d2d2d7; }
+  button:disabled { opacity: .5; cursor: default; }
+</style>
+<script src="https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js"></script>
+</head>
+<body>
+<main>
+  <h1>Sign in with Apple</h1>
+  <p id="status">Click the button below to sign in.</p>
+  <button id="signin" type="button">Sign in with Apple</button>
+  <button id="cancel" type="button" class="secondary">Cancel</button>
+</main>
+<script>
+  (function () {
+    var clientId = {{.ClientID}};
+    var state = {{.State}};
+    var nonce = {{.Nonce}};
+    var port = {{.Port}};
+    var button = document.getElementById("signin");
+    var cancel = document.getElementById("cancel");
+    var done = false;
+    var status = document.getElementById("status");
+
+    // Same path rule as the app RedirectUri (.../apple-auth-redirect). Must be registered as a Services ID Return URL.
+    var redirectURI = new URL("apple-auth-redirect", location.href).href;
+
+    // Navigate only once. A popup result that arrives after cancellation is ignored.
+    function returnToApp(fields) {
+      if (done) return;
+      done = true;
+      button.disabled = true;
+      cancel.disabled = true;
+      var query = new URLSearchParams();
+      Object.keys(fields).forEach(function (key) {
+        if (fields[key]) query.set(key, fields[key]);
+      });
+      status.textContent = "Returning to the game...";
+      location.replace("http://127.0.0.1:" + port + "/callback?" + query.toString());
+    }
+
+    // Use the same code as an Apple cancellation so the client treats it as Canceled.
+    cancel.addEventListener("click", function () {
+      returnToApp({ state: state, error: "user_cancelled_authorize" });
+    });
+
+    button.addEventListener("click", function () {
+      button.disabled = true;
+      status.textContent = "Continue in the Apple sign-in window.";
+      try {
+        AppleID.auth.init({ clientId: clientId, scope: "", redirectURI: redirectURI, state: state, nonce: nonce, usePopup: true });
+      } catch (e) {
+        returnToApp({ state: state, error: "sdk_init_failed" });
+        return;
+      }
+      AppleID.auth.signIn().then(function (res) {
+        var auth = (res && res.authorization) || {};
+        returnToApp({ state: auth.state, id_token: auth.id_token, code: auth.code });
+      }, function (err) {
+        returnToApp({ state: state, error: (err && err.error) || "unknown_error" });
+      });
+    });
+  })();
+</script>
+</body>
+</html>
